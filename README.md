@@ -406,7 +406,7 @@ EDIABAS entirely (rehearsal / unit-test path).
 | [`docs/reverse-engineering.md`](docs/reverse-engineering.md) | What NFS is (vs. NCS Expert / INPA), original-binary layout, building-blocks-reuse table, resolved + open RE questions |
 | [`docs/raw-ds2-flashing.md`](docs/raw-ds2-flashing.md) | DS2 wire protocol spec — framing, SEED/KEY auth, erase/write/verify commands, per-ECU region tables, MS4x checksums |
 | [`docs/bootmode.md`](docs/bootmode.md) | C167 BSL bootmode — entry sequence, MiniMon path, JMG blob path, annotated disassembly of the JMG secondary |
-| [`docs/bms46/`](docs/bms46/README.md) | BMS46 (M43TU, MC68336): binary layout, map catalogue, checksums, TunerPro XDFs for `01119700F000*` |
+| [`docs/bms46/`](docs/bms46/README.md) | BMS46 (M43TU, MC68336): nfsx read usage; all research is in the [BMS46 wiki](https://bms46-wiki.emdzej.pl) |
 | [`docs/ms45-flashing.md`](docs/ms45-flashing.md) | MS45 SGBD-driven flashing — memory model, job choreography, RSA-1024 auth + firmware signing, CRC-32/MPEG-2 checksums, credits |
 
 ## Packages

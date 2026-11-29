@@ -253,7 +253,7 @@ const GS20_PROFILE: EcuProfile = {
 /**
  * BMS46 — DME for the BMW M43TU (e.g. E46 316i/318i). Motorola MC68336
  * (CPU32, big-endian) — NOT a C167 like MS4x. Layout, checksums and map
- * definitions: https://bms46-wiki.emdzej.pl (snapshot in docs/bms46/).
+ * definitions: https://bms46-wiki.emdzej.pl.
  *
  * **READ-ONLY.** The read protocol comes from the community ROM dumper
  * XeTK/BMW-BMS46-Flasher (https://github.com/XeTK/BMW-BMS46-Flasher),
