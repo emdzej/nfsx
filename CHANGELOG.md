@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.5.0 — 2026-11-29 — BMS46 read support
+
+Adds the Siemens **BMS46** DME (M43TU) to the direct-DS2 path as a
+**read-only** profile. Port of the community `BMW-BMS46-Flasher`
+script, which, despite the name, only dumps the ROM. No BMS46 write
+path exists yet.
+
+### Added
+
+- `BMS46` profile in `@emdzej/nfsx-directmode`: DME address `0x12`,
+  256 KB read of `0x000000-0x03FFFF`, 100-byte `0x06` chunks, pinned
+  to 9600 (no `0x91` baud switch). Full mode only.
+- `readOnly` / `baudSwitchSupported` profile flags. `writeFlash`
+  rejects read-only profiles before any bus traffic.
+- `swapBytes` read option + `swapBytes16()` helper (16-bit byte swap).
+- `ALL_VARIANTS` export. `forceVariant` now accepts any `EcuVariant`
+  and addresses the profile's own `ds2Addr`.
+- CLI: `nfsx directmode … --variant BMS46`, `read --swap-bytes`.
+- Web: ECU picker on the Direct DS2 tab (auto-detect or forced
+  variant). BMS46 disables Write, Cal mode and the baud selector.
+  Adds a "Swap bytes" toggle on Read.
+- First `session.test.ts` (mock-transport BMS46 read/write-guard tests).
+
+### Notes
+
+- BMS46 is never auto-detected (no known `0x0D` dispatch key). The
+  auto-detect error now hints at selecting it explicitly.
+- Not yet exercised against a real BMS46.
+
 ## 0.4.1 — 2026-07-06 — connect() idempotence
 
 Prophylactic patch. `useEmbeddedAutoConnect`'s `$effect` re-runs on
