@@ -43,7 +43,9 @@ import {
   getProfile,
   pickRegions,
   totalBytesForMode,
+  swapBytes16,
   type EcuProfile,
+  type EcuVariant,
   type FlashMode,
   type FlashRegion,
 } from './ecu-tables.js';
@@ -56,7 +58,7 @@ export interface DirectModeSessionConfig {
    */
   iface: DirectModeTransport;
   /** Force a specific ECU profile instead of relying on IDENT auto-detect. */
-  forceVariant?: 'MS42' | 'MS43' | 'GS20';
+  forceVariant?: EcuVariant;
 }
 
 export interface DirectModeProgress {
@@ -591,7 +593,7 @@ async function ident(
 ): Promise<PreparedSession> {
   onProgress?.({ stage: 'precheck', message: 'IDENT' });
   const candidates = cfg.forceVariant
-    ? [cfg.forceVariant === 'GS20' ? 0x32 : 0x12]
+    ? [getProfile(cfg.forceVariant).ds2Addr]
     : [0x12, 0x32];
 
   let profile: EcuProfile | null = null;
@@ -633,7 +635,8 @@ async function ident(
       cfg.forceVariant
         ? `IDENT against forced variant ${cfg.forceVariant} failed: ${lastErr?.message ?? 'no response'}`
         : `IDENT did not match any known ECU profile${keyHint}` +
-          (lastErr ? ` (last error: ${lastErr.message})` : ''),
+          (lastErr ? ` (last error: ${lastErr.message})` : '') +
+          ` — ECUs without a dispatch key (BMS46) must be selected explicitly`,
       'precheck',
     );
   }
@@ -697,7 +700,21 @@ export async function writeFlash(
   opts: DirectModeWriteOptions,
   onProgress?: DirectModeProgressFn,
 ): Promise<DirectModeWriteResult> {
+  // Refuse read-only profiles up front when the variant is pinned, so we
+  // don't even touch the bus.
+  if (cfg.forceVariant && getProfile(cfg.forceVariant).readOnly) {
+    throw new DirectModeError(
+      `${cfg.forceVariant} is read-only in nfsx — no verified erase/program sequence`,
+      'precheck',
+    );
+  }
   const { iface, profile } = await ident(cfg, onProgress);
+  if (profile.readOnly) {
+    throw new DirectModeError(
+      `${profile.variant} is read-only in nfsx — no verified erase/program sequence`,
+      'precheck',
+    );
+  }
 
   // Calibration mode accepts EITHER a full binSize BIN (data at the
   // ECU-absolute offset) or a tight cal-only BIN (data at offset 0).
@@ -752,7 +769,7 @@ export async function writeFlash(
   // Same mechanism as readFlash — sends the DS2 baud-switch command,
   // waits for 0xA0, then reconfigures our UART. Restored to 9600 in
   // the `finally` after writeFlash returns (success or failure).
-  const targetBaud = opts.writeBaud ?? 38400;
+  const targetBaud = resolveBaud(profile, opts.writeBaud, onProgress, 'auth');
   if (targetBaud !== 9600) {
     onProgress?.({
       stage: 'auth',
@@ -962,6 +979,35 @@ export interface DirectModeReadOptions {
    * with the FTDI cable. Pass `9600` to skip the switch.
    */
   readBaud?: number;
+  /**
+   * Swap the bytes of every 16-bit word in the returned image
+   * (`AB CD` → `BA DC`). Some BMS46 images circulate in this layout.
+   * Default false — the image is returned in wire order.
+   */
+  swapBytes?: boolean;
+}
+
+/**
+ * Pick the effective K-line baud for a bulk transfer. Profiles that
+ * don't support the `0x91` baud switch are pinned to 9600 (with a
+ * progress note if the caller asked for something faster).
+ */
+function resolveBaud(
+  profile: EcuProfile,
+  requested: number | undefined,
+  onProgress: DirectModeProgressFn | undefined,
+  stage: DirectModeProgress['stage'],
+): number {
+  if (profile.baudSwitchSupported === false) {
+    if (requested !== undefined && requested !== 9600) {
+      onProgress?.({
+        stage,
+        message: `${profile.variant}: baud switch unsupported — staying at 9600 (requested ${requested})`,
+      });
+    }
+    return 9600;
+  }
+  return requested ?? 38400;
 }
 
 export async function readFlash(
@@ -970,12 +1016,19 @@ export async function readFlash(
   onProgress?: DirectModeProgressFn,
 ): Promise<{ variant: string; image: Uint8Array }> {
   const { iface, profile } = await ident(cfg, onProgress);
-  const targetBaud = opts.readBaud ?? 38400;
+  const regions = pickRegions(profile, opts.mode, 'read');
+  if (regions.length === 0) {
+    throw new DirectModeError(
+      `${profile.variant} has no ${opts.mode}-mode read regions` +
+        (opts.mode === 'calibration' ? ' — use full mode' : ''),
+      'precheck',
+    );
+  }
+  const targetBaud = resolveBaud(profile, opts.readBaud, onProgress, 'precheck');
   if (targetBaud !== 9600) {
     onProgress?.({ stage: 'precheck', message: `switching baud to ${targetBaud}` });
     await switchBaud(iface, profile, targetBaud);
   }
-  const regions = pickRegions(profile, opts.mode, 'read');
   const total = totalBytesForMode(profile, opts.mode, 'read');
   // For FULL mode we lay regions out in a binSize buffer (preserves
   // 0xFF gaps between regions — matches upstream tooling's 512 KB layout).
@@ -1014,5 +1067,5 @@ export async function readFlash(
     }
   }
   onProgress?.({ stage: 'done', message: 'complete' });
-  return { variant: profile.variant, image: out };
+  return { variant: profile.variant, image: opts.swapBytes ? swapBytes16(out) : out };
 }

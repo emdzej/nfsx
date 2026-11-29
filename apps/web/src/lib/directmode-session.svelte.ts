@@ -14,6 +14,7 @@ import {
   type DirectModeProgress,
   type DirectModeProbeResult,
   type DirectModeWriteResult,
+  type EcuVariant,
   type FlashMode,
 } from "@emdzej/nfsx-directmode";
 import { isEmbedded, embeddedEndpoints } from "./embedded";
@@ -254,13 +255,14 @@ function onProgress(p: DirectModeProgress): void {
   dm.progress = { ...p };
 }
 
-export async function probeEcu(): Promise<DirectModeProbeResult | null> {
+/** `undefined` = auto-detect via the 0x0D dispatch key. */
+export async function probeEcu(forceVariant?: EcuVariant): Promise<DirectModeProbeResult | null> {
   if (!activeTransport) return null;
   dm.busy = true;
   dm.lastError = null;
   dm.progress = null;
   try {
-    const result = await probe({ iface: activeTransport }, onProgress);
+    const result = await probe({ iface: activeTransport, forceVariant }, onProgress);
     dm.probeResult = result;
     return result;
   } catch (err) {
@@ -274,6 +276,7 @@ export async function probeEcu(): Promise<DirectModeProbeResult | null> {
 export async function readEcuFlash(
   mode: FlashMode,
   readBaud?: number,
+  opts?: { forceVariant?: EcuVariant; swapBytes?: boolean },
 ): Promise<Uint8Array | null> {
   if (!activeTransport) return null;
   dm.busy = true;
@@ -281,8 +284,8 @@ export async function readEcuFlash(
   dm.progress = null;
   try {
     const { image } = await readFlash(
-      { iface: activeTransport },
-      { mode, readBaud },
+      { iface: activeTransport, forceVariant: opts?.forceVariant },
+      { mode, readBaud, swapBytes: opts?.swapBytes },
       onProgress,
     );
     return image;
@@ -297,7 +300,7 @@ export async function readEcuFlash(
 export async function writeEcuFlash(
   image: Uint8Array,
   mode: FlashMode,
-  opts?: { skipVerify?: boolean; writeBaud?: number },
+  opts?: { skipVerify?: boolean; writeBaud?: number; forceVariant?: EcuVariant },
 ): Promise<DirectModeWriteResult | null> {
   if (!activeTransport) return null;
   dm.busy = true;
@@ -306,7 +309,7 @@ export async function writeEcuFlash(
   try {
     const result = await writeFlash(
       image,
-      { iface: activeTransport },
+      { iface: activeTransport, forceVariant: opts?.forceVariant },
       { mode, skipVerify: opts?.skipVerify, writeBaud: opts?.writeBaud },
       onProgress,
     );

@@ -13,7 +13,7 @@
  * `@emdzej/nfsx-bootmode`.
  */
 
-export type EcuVariant = 'MS42' | 'MS43' | 'GS20';
+export type EcuVariant = 'MS42' | 'MS43' | 'GS20' | 'BMS46';
 export type FlashMode = 'full' | 'calibration';
 
 export interface FlashRegion {
@@ -85,7 +85,7 @@ export interface EcuProfile {
    * upstream (engine, addr 0x12) and (TCU, addr
    * 0x32) dispatcher tables in the upstream reference implementation.
    */
-  identKey: string;
+  identKey: string | null;
   /**
    * Legacy / fallback: substrings searched in the standard IDENT (cmd
    * 0x00) response. Kept for diagnostic display but no longer used for
@@ -100,6 +100,18 @@ export interface EcuProfile {
    * established.
    */
   calibrationVerified: boolean;
+  /**
+   * True for profiles where only the read path is known. `writeFlash`
+   * refuses these before SEED/KEY — no erase/program telegram is ever
+   * sent. Defaults to false (read + write supported).
+   */
+  readOnly?: boolean;
+  /**
+   * Whether the ECU is known to accept the DS2 `0x91` baud-switch
+   * command. When false the session stays at 9600 regardless of the
+   * requested read/write baud. Defaults to true.
+   */
+  baudSwitchSupported?: boolean;
 }
 
 /**
@@ -238,11 +250,68 @@ const GS20_PROFILE: EcuProfile = {
   calibrationVerified: true,
 };
 
+/**
+ * BMS46 — Siemens DME for the BMW M43TU (e.g. E46 316i/318i).
+ *
+ * **READ-ONLY.** The only reference is a community ROM dumper
+ * (BMW-BMS46-Flasher, `flasher.py`) that issues plain DS2 `0x06`
+ * memory reads at 9600 8E1:
+ *
+ *   12 09 06 00 00 00 00 64 79   → read 0x64 bytes @ 0x000000
+ *
+ * walking 0x000000-0x03FFFF (256 KB) in 100-byte chunks. That tool has
+ * no erase / program / auth path, so nothing here describes how to
+ * write a BMS46 — `writeFlash` refuses this profile. Do not add write
+ * regions without a verified memory map + erase-sector layout.
+ *
+ * - No known `0x0D` dispatch key → must be selected explicitly
+ *   (`--variant BMS46`); auto-detect can't distinguish it from other
+ *   0x12 DMEs.
+ * - 100-byte read chunks (what the reference tool uses; the 123-byte
+ *   MS4x cap is unverified here).
+ * - Baud switch (`0x91`) is unverified → reads stay at 9600 (~6 min
+ *   for the full 256 KB).
+ * - Some BMS46 images are distributed 16-bit byte-swapped; use the
+ *   `swapBytes` read option to produce that layout.
+ */
+const BMS46_PROFILE: EcuProfile = {
+  variant: 'BMS46',
+  ds2Addr: 0x12,
+  blockSize: 0, // no write path
+  readBlockSize: 100,
+  binSize: 0x40000,
+  fullRegions: [],
+  calibrationRegions: [],
+  readFullRegions: [{ start: 0x00000, end: 0x3ffff, binOffset: 0x00000 }],
+  identKey: null,
+  identSignatures: [],
+  calibrationVerified: false,
+  readOnly: true,
+  baudSwitchSupported: false,
+};
+
 export const ALL_PROFILES: ReadonlyArray<EcuProfile> = [
   MS42_PROFILE,
   MS43_PROFILE,
   GS20_PROFILE,
+  BMS46_PROFILE,
 ];
+
+/** All variant names, in table order (for CLI/UI pickers). */
+export const ALL_VARIANTS: ReadonlyArray<EcuVariant> = ALL_PROFILES.map((p) => p.variant);
+
+/**
+ * Swap each 16-bit word's bytes (`AB CD` → `BA DC`). Returns a new
+ * buffer; a trailing odd byte is copied unchanged. Self-inverse.
+ */
+export function swapBytes16(data: Uint8Array): Uint8Array {
+  const out = data.slice();
+  for (let i = 0; i + 1 < out.length; i += 2) {
+    out[i] = data[i + 1];
+    out[i + 1] = data[i];
+  }
+  return out;
+}
 
 /**
  * Try to identify the ECU from the bytes of an IDENT response payload
@@ -282,7 +351,7 @@ export type RegionPurpose = 'read' | 'write';
  */
 export function findByIdentKey(key: string): EcuProfile | null {
   for (const p of ALL_PROFILES) {
-    if (p.identKey === key) return p;
+    if (p.identKey !== null && p.identKey === key) return p;
   }
   return null;
 }

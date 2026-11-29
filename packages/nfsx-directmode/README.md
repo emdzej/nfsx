@@ -35,6 +35,21 @@ verify, all from the host.
   status-byte polling (the `0xA1` pending-retry pattern) and `0xFF`
   skip optimisation in the write loop
 
+## BMS46 (read-only)
+
+`BMS46` (Siemens DME, M43TU) is supported for **reading only**: a
+256 KB dump of `0x000000-0x03FFFF` via DS2 `0x06` in 100-byte chunks
+at 9600 baud (~6 min), matching the community `BMW-BMS46-Flasher`
+dumper frame for frame. It has no dispatch key, so pass
+`forceVariant: 'BMS46'` (CLI `--variant BMS46`). `writeFlash` refuses
+it before touching the bus, because no erase/program sequence for this
+ECU has been verified. `swapBytes: true` (CLI `--swap-bytes`) emits
+the 16-bit byte-swapped layout some tools expect.
+
+```bash
+nfsx directmode read --variant BMS46 -m full -o bms46.bin
+```
+
 ## Install
 
 ```bash

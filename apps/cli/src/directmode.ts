@@ -24,6 +24,7 @@ import {
   readFlash,
   writeFlash,
   type DirectModeProgress,
+  type EcuVariant,
   type FlashMode,
 } from '@emdzej/nfsx-directmode';
 import { NodeDirectModeTransport } from '@emdzej/nfsx-directmode/node';
@@ -32,7 +33,7 @@ import {
   rewriteMs4xChecksums,
 } from '@emdzej/nfsx-flash-data';
 
-type ForceVariant = 'MS42' | 'MS43' | 'GS20' | undefined;
+type ForceVariant = EcuVariant | undefined;
 
 export interface DirectModeBaseOptions {
   // Wire-layer config (from ediabasx host-config).
@@ -49,6 +50,7 @@ export interface DirectModeBaseOptions {
 export interface DirectModeReadOpts extends DirectModeBaseOptions {
   output: string;
   mode: FlashMode;
+  swapBytes?: boolean;
 }
 
 export interface DirectModeWriteOpts extends DirectModeBaseOptions {
@@ -148,7 +150,7 @@ export async function runDirectmodeRead(opts: DirectModeReadOpts): Promise<numbe
     if (!opts.json) process.stderr.write(chalk.dim(`EDIABAS-X: ${opened.summary}\n`));
     const { variant, image } = await readFlash(
       { iface, forceVariant: opts.forceVariant },
-      { mode: opts.mode },
+      { mode: opts.mode, swapBytes: opts.swapBytes },
       onProgress,
     );
     writeFileSync(resolve(opts.output), image);

@@ -48,6 +48,7 @@ import {
   type TuneFeature,
 } from './tune.js';
 import { DEFAULT_CONFIG_PATH } from './config.js';
+import { ALL_VARIANTS, type EcuVariant } from '@emdzej/nfsx-directmode';
 
 const program = new Command();
 
@@ -318,7 +319,7 @@ bootmode
 const directmode = program
   .command('directmode')
   .description(
-    'Raw DS2 flashing over K-line (MS42/MS43/GS20). Drives the normal diagnostic session: IDENT → SEED/KEY → erase → write → verify. ECU detected from IDENT; full vs calibration-only modes use different region tables.',
+    'Raw DS2 flashing over K-line (MS42/MS43/GS20; BMS46 read-only). Drives the normal diagnostic session: IDENT → SEED/KEY → erase → write → verify. ECU detected from IDENT; full vs calibration-only modes use different region tables.',
   );
 
 directmode
@@ -329,7 +330,7 @@ directmode
   .option('--serial-port <path>', 'override serial port from config')
   .option('--serial-baud <rate>', 'override serial baud rate', parseBaud)
   .option('--gateway <host:port>', 'shortcut: gateway interface')
-  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20)', parseVariant)
+  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20 | BMS46 — BMS46 is never auto-detected)', parseVariant)
   .option('--json', 'machine-readable output', false)
   .action(async (opts: DirectmodeProbeOpts) => {
     const code = await runDirectmodeProbe({
@@ -346,7 +347,7 @@ directmode
 
 directmode
   .command('read')
-  .description('Dump flash regions to a file. Choose FULL (everything BMW writes) or CALIBRATION (data block only).')
+  .description('Dump flash regions to a file. Choose FULL (everything BMW writes) or CALIBRATION (data block only). BMS46: full only, at 9600 (~6 min).')
   .requiredOption('-o, --output <path>', 'destination .bin path')
   .requiredOption('-m, --mode <mode>', 'flash mode: full | calibration', parseFlashMode)
   .option('--ediabas-config <path>', 'EDIABAS-X config file (default: ~/.config/ediabasx/config.json)')
@@ -354,7 +355,8 @@ directmode
   .option('--serial-port <path>', 'override serial port from config')
   .option('--serial-baud <rate>', 'override serial baud rate', parseBaud)
   .option('--gateway <host:port>', 'shortcut: gateway interface')
-  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20)', parseVariant)
+  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20 | BMS46 — BMS46 is never auto-detected)', parseVariant)
+  .option('--swap-bytes', 'swap bytes in every 16-bit word of the dump (layout some BMS46 tools expect)', false)
   .option('--json', 'machine-readable output', false)
   .action(async (opts: DirectmodeReadOpts) => {
     const code = await runDirectmodeRead({
@@ -366,6 +368,7 @@ directmode
       forceVariant: opts.variant,
       output: opts.output,
       mode: opts.mode,
+      swapBytes: opts.swapBytes,
       json: opts.json,
     });
     if (code !== 0) process.exit(code);
@@ -381,7 +384,7 @@ directmode
   .option('--serial-port <path>', 'override serial port from config')
   .option('--serial-baud <rate>', 'override serial baud rate', parseBaud)
   .option('--gateway <host:port>', 'shortcut: gateway interface')
-  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20)', parseVariant)
+  .option('--variant <name>', 'force ECU variant (MS42 | MS43 | GS20 | BMS46 — BMS46 is never auto-detected)', parseVariant)
   .option('--nonce <n>', 'SEED/KEY nonce (1..23, default 7)', (v) => Number.parseInt(v, 10), 7)
   .option('--write-baud <rate>', 'K-line baud during write (9600 | 19200 | 38400 | 62500 | 125000; default 38400)', parseBaud, 38400)
   .option('--skip-verify', 'skip post-write readback verification', false)
@@ -578,10 +581,11 @@ function parseHexByte(value: string): number {
   return parsed;
 }
 
-function parseVariant(value: string): 'MS42' | 'MS43' | 'GS20' {
+function parseVariant(value: string): EcuVariant {
   const v = value.trim().toUpperCase();
-  if (v === 'MS42' || v === 'MS43' || v === 'GS20') return v;
-  throw new InvalidArgumentError(`"${value}" is not a known ECU variant (MS42 | MS43 | GS20).`);
+  const match = ALL_VARIANTS.find((x) => x === v);
+  if (match) return match;
+  throw new InvalidArgumentError(`"${value}" is not a known ECU variant (${ALL_VARIANTS.join(' | ')}).`);
 }
 
 function parseFlashMode(value: string): 'full' | 'calibration' {
@@ -781,13 +785,14 @@ interface DirectmodeProbeOpts {
   serialPort?: string;
   serialBaud?: number;
   gateway?: string;
-  variant?: 'MS42' | 'MS43' | 'GS20';
+  variant?: EcuVariant;
   json: boolean;
 }
 
 interface DirectmodeReadOpts extends DirectmodeProbeOpts {
   output: string;
   mode: 'full' | 'calibration';
+  swapBytes: boolean;
 }
 
 interface DirectmodeWriteOpts extends DirectmodeProbeOpts {
