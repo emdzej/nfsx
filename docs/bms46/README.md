@@ -1,7 +1,14 @@
 # BMS46 (M43TU DME)
 
+> **The canonical, maintained version of this research is the BMS46 wiki:
+> <https://bms46-wiki.emdzej.pl>** ([repo](https://github.com/emdzej/bms46-wiki)).
+> It adds the pinout, DS2/fault-code pages and ongoing map identification.
+> This folder is a snapshot kept next to the nfsx read support.
+
 Research and tuning definitions for the BMS46 engine ECU (M43TU, e.g.
-E46 316i/318i), program family `01119700F000*`.
+E46 316i/318i), program family `01119700F000*`. Built on
+[Bartek0x00/BMS46-Wiki](https://github.com/Bartek0x00/BMS46-Wiki) and
+[XeTK/BMW-BMS46-Flasher](https://github.com/XeTK/BMW-BMS46-Flasher).
 
 | File | What |
 |---|---|

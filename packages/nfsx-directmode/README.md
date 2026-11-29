@@ -39,8 +39,9 @@ verify, all from the host.
 
 `BMS46` (Siemens DME, M43TU) is supported for **reading only**: a
 256 KB dump of `0x000000-0x03FFFF` via DS2 `0x06` in 100-byte chunks
-at 9600 baud (~6 min), matching the community `BMW-BMS46-Flasher`
-dumper frame for frame. It has no dispatch key, so pass
+at 9600 baud (~6 min), matching the community
+[XeTK/BMW-BMS46-Flasher](https://github.com/XeTK/BMW-BMS46-Flasher)
+dumper frame for frame. Layout, maps and XDFs: <https://bms46-wiki.emdzej.pl>. It has no dispatch key, so pass
 `forceVariant: 'BMS46'` (CLI `--variant BMS46`). `writeFlash` refuses
 it before touching the bus, because no erase/program sequence for this
 ECU has been verified. `swapBytes: true` (CLI `--swap-bytes`) emits

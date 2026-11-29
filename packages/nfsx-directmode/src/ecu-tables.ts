@@ -253,10 +253,11 @@ const GS20_PROFILE: EcuProfile = {
 /**
  * BMS46 — DME for the BMW M43TU (e.g. E46 316i/318i). Motorola MC68336
  * (CPU32, big-endian) — NOT a C167 like MS4x. Layout, checksums and map
- * definitions: docs/bms46/bin-layout.md.
+ * definitions: https://bms46-wiki.emdzej.pl (snapshot in docs/bms46/).
  *
- * **READ-ONLY.** The only reference is a community ROM dumper
- * (BMW-BMS46-Flasher, `flasher.py`) that issues plain DS2 `0x06`
+ * **READ-ONLY.** The read protocol comes from the community ROM dumper
+ * XeTK/BMW-BMS46-Flasher (https://github.com/XeTK/BMW-BMS46-Flasher),
+ * which issues plain DS2 `0x06`
  * memory reads at 9600 8E1:
  *
  *   12 09 06 00 00 00 00 64 79   → read 0x64 bytes @ 0x000000

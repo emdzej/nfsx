@@ -1,5 +1,5 @@
 maps.json and variables.json in this directory are taken unmodified from
-BMS46-Wiki by Bartek0x00 (BMS46-Wiki-main archive), docs/assets/maps/.
+BMS46-Wiki by Bartek0x00 (https://github.com/Bartek0x00/BMS46-Wiki), docs/assets/maps/.
 
 MIT License
 
