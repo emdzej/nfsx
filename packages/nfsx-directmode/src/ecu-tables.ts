@@ -251,7 +251,9 @@ const GS20_PROFILE: EcuProfile = {
 };
 
 /**
- * BMS46 — Siemens DME for the BMW M43TU (e.g. E46 316i/318i).
+ * BMS46 — DME for the BMW M43TU (e.g. E46 316i/318i). Motorola MC68336
+ * (CPU32, big-endian) — NOT a C167 like MS4x. Layout, checksums and map
+ * definitions: docs/bms46/bin-layout.md.
  *
  * **READ-ONLY.** The only reference is a community ROM dumper
  * (BMW-BMS46-Flasher, `flasher.py`) that issues plain DS2 `0x06`
