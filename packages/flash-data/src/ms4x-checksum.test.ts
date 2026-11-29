@@ -260,15 +260,44 @@ describe('verifyChecksums — MS43', () => {
     return buf;
   }
 
-  it('reports 5 verified entries: 3 CRC-16s + 2 add32s', () => {
+  it('reports 6 entries: 3 CRC-16s + 3 add32s (boot block skipped when blank)', () => {
     const buf = plantMs43Header();
     const report = verifyChecksums(buf);
     expect(report.variant).toBe('MS43');
-    expect(report.results).toHaveLength(5);
+    expect(report.results).toHaveLength(6);
     for (const r of report.results) {
+      if (r.name === 'Boot block (add)') {
+        expect(r.supported).toBe(false);
+        expect(r.note).toMatch(/blank/);
+        continue;
+      }
       expect(r.supported, `${r.name} supported`).toBe(true);
       expect(r.match, `${r.name} match`).toBe(true);
     }
+    expect(report.allValid).toBe(true);
+    // rewrite must not touch a blank boot block
+    expect(buf.readUInt32LE(0xbff8)).toBe(0xffffffff);
+  });
+
+  it('verifies and rewrites the boot-block word sum at 0xBFF8', () => {
+    const buf = plantMs43Header();
+    for (let i = 0x8000; i < 0xbff8; i++) buf[i] = (i * 7) & 0xff;
+    let expected = 0;
+    for (let p = 0x8000; p < 0xbff8; p += 2) expected = (expected + buf.readUInt16LE(p)) >>> 0;
+    buf.writeUInt32LE(expected, 0xbff8);
+    let bb = verifyChecksums(buf).results.find((r) => r.name === 'Boot block (add)')!;
+    expect(bb.supported).toBe(true);
+    expect(bb.match).toBe(true);
+    expect(bb.ranges).toEqual([{ start: 0x8000, end: 0xbff8 }]);
+
+    buf[0x9000] ^= 0x01;
+    bb = verifyChecksums(buf).results.find((r) => r.name === 'Boot block (add)')!;
+    expect(bb.match).toBe(false);
+    expect(verifyChecksums(buf).allValid).toBe(false);
+
+    rewriteChecksums(buf);
+    const report = verifyChecksums(buf);
+    expect(report.results.find((r) => r.name === 'Boot block (add)')!.match).toBe(true);
     expect(report.allValid).toBe(true);
   });
 

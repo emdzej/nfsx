@@ -860,10 +860,11 @@ crc   = crc16_ccitt(image[start..=end], seed)
 write_u16_le(0x3C24, crc)
 ```
 
-### MS43 (HWNR 7545150) — five checksums (3 CRC-16 + 2 addition-32)
+### MS43 (HWNR 7545150) — six checksums (3 CRC-16 + 3 addition-32)
 
 MS43 is more complex than MS42. It has three CRC-16/CCITT checksums
-and two 32-bit addition checksums:
+and three 32-bit addition checksums (full reference:
+<https://ms43-wiki.emdzej.pl/layout/checksums>):
 
 | # | Name | Kind | Result @ | Notes |
 |---|---|---|---|---|
@@ -872,11 +873,12 @@ and two 32-bit addition checksums:
 | 3 | Calibration | CRC-16 | `0x73FE0` (u16) | Inline metadata at `0x73FE2`; seed pointer at `0x6ED9A` (fallback: `0x7000C`) |
 | 4 | Program (add) | add-32 | `0x6FDAE` (u32) | Initial accumulator at `0x6FDB2`; 2-region table at `0x6FDBE` |
 | 5 | Calibration (add) | add-32 | `0x72FFC` (u32) | Initial accumulator at `0x6FDB8`; 2-region table at `0x6FDCE` |
+| 6 | Boot block (add) | add-32 | `0xBFF8` (u32) | Fixed: initial 0, u16 LE word sum over `0x8000–0xBFF7` (second boot block). Skipped when the block is blank (not read). Only matters for images that change the boot sector (bootmode) |
 
-**Critical ordering:** the addition checksums (#4, #5) MUST be
-recomputed BEFORE the CRC-16s (#2, #3), because the add-32 result
-bytes sit inside the CRC-16 input ranges. Computing CRC-16 first
-locks in a stale addition-checksum value.
+**Ordering:** recompute the addition checksums before the CRC-16s.
+Strictly, only #5 matters: its result (`0x72FFC`) sits inside the
+Calibration CRC range. The #4 result (`0x6FDAE`) and #6 (`0xBFF8`) lie
+outside every CRC range.
 
 Region addresses in the MS43 metadata use ECU bus addresses (e.g.
 `0x90000`). To get BIN offsets, a high-byte translation applies:

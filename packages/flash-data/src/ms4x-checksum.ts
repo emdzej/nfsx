@@ -3,11 +3,14 @@
  *
  * Result locations match ms4x.net's documented offsets:
  *   MS42: 3 CRC-16 checksums (Boot, Program, Calibration)
- *   MS43: 3 CRC-16 + 2 32-bit addition checksums
+ *   MS43: 3 CRC-16 + 3 32-bit addition checksums (Program / Calibration
+ *         `_mon` sums from ms4x.net, plus the boot-block word sum at
+ *         0xBFF8 over 0x8000-0xBFF7, documented at
+ *         https://ms43-wiki.emdzej.pl/layout/checksums)
  *
  * For MS43 the addition checksums MUST be recomputed before the CRC-16s,
- * because the addition checksum result words sit inside the CRC-16 input
- * ranges.
+ * because the Calibration add32 result word (0x72FFC) sits inside the
+ * Calibration CRC input range.
  *
  * Algorithm: CRC-16/CCITT, polynomial 0x1021 processed bit-reversed
  * (equivalent to working with the reversed constant 0xA001).
@@ -20,7 +23,8 @@ export type ChecksumName =
   | 'Program'
   | 'Calibration'
   | 'Program (add)'
-  | 'Calibration (add)';
+  | 'Calibration (add)'
+  | 'Boot block (add)';
 
 export type ChecksumKind = 'crc16' | 'add32';
 
@@ -478,6 +482,34 @@ function computeMs43Add32(
   return { stored, computed: sum >>> 0, ranges };
 }
 
+/**
+ * MS43 boot-block addition checksum: plain sum of u16 LE words over the
+ * second boot block `[0x8000, 0xBFF8)`, initial accumulator 0, result
+ * u32 LE at `0xBFF8`. No metadata table; fixed location. Verified on
+ * every known MS43 image (430066, 430069 and derivatives).
+ *
+ * Images whose boot block was not read (all `0xFF`, e.g. a calibration-
+ * or program-only read padded to 512 KB) are reported as unsupported
+ * instead of failing, and are never rewritten.
+ */
+const MS43_BOOT_BLOCK_START = 0x8000;
+const MS43_BOOT_BLOCK_RESULT = 0xbff8;
+
+function ms43BootBlockBlank(buf: Uint8Array): boolean {
+  for (let p = MS43_BOOT_BLOCK_START; p < MS43_BOOT_BLOCK_RESULT + 4; p++) {
+    if (buf[p] !== 0xff) return false;
+  }
+  return true;
+}
+
+function computeMs43BootBlockAdd32(buf: Uint8Array): { stored: number; computed: number } {
+  let sum = 0;
+  for (let p = MS43_BOOT_BLOCK_START; p < MS43_BOOT_BLOCK_RESULT; p += 2) {
+    sum = (sum + (buf[p] | (buf[p + 1] << 8))) >>> 0;
+  }
+  return { stored: readU32LE(buf, MS43_BOOT_BLOCK_RESULT), computed: sum >>> 0 };
+}
+
 function verifyMs43Checksums(buf: Uint8Array): ChecksumReport {
   const results: ChecksumResult[] = [];
 
@@ -495,6 +527,24 @@ function verifyMs43Checksums(buf: Uint8Array): ChecksumReport {
       ranges: r.ranges,
       seed: r.seed,
       supported: true,
+    });
+  }
+
+  // Boot block (add): fixed word sum at 0xBFF8.
+  {
+    const blank = ms43BootBlockBlank(buf);
+    const r = computeMs43BootBlockAdd32(buf);
+    results.push({
+      name: 'Boot block (add)',
+      kind: 'add32',
+      resultOffset: MS43_BOOT_BLOCK_RESULT,
+      resultBytes: 4,
+      stored: r.stored,
+      computed: r.computed,
+      match: !blank && r.stored === r.computed,
+      ranges: [{ start: MS43_BOOT_BLOCK_START, end: MS43_BOOT_BLOCK_RESULT }],
+      supported: !blank,
+      ...(blank ? { note: 'boot block blank (not read)' } : {}),
     });
   }
 
@@ -700,6 +750,7 @@ function verifyCalibrationOnly(
     });
     results.push(unsupportedNote('Program (add)'));
     results.push(unsupportedNote('Calibration (add)'));
+    results.push(unsupportedNote('Boot block (add)'));
   }
 
   const supportedResults = results.filter((r) => r.supported);
@@ -881,11 +932,18 @@ export function rewriteChecksums(
   }
 
   if (variant === 'MS43') {
-    // CRITICAL ORDERING per ms4x.net wiki: addition checksums MUST be
-    // recomputed BEFORE the CRC-16s, because the add32 result bytes
-    // sit inside the regions the CRC-16s cover.
+    // ORDERING: addition checksums are recomputed BEFORE the CRC-16s,
+    // because the Calibration add32 result sits inside the Calibration
+    // CRC range. (The Program add32 result at 0x6FDAE and the boot-block
+    // sum at 0xBFF8 are outside every CRC range, so for those the order
+    // does not matter.)
 
-    // Program add32 → 0x6FDAE (inside Program CRC's input range).
+    // Boot block add32 → 0xBFF8 (skipped when the boot block was not read).
+    if (!ms43BootBlockBlank(buf)) {
+      writeU32LE(buf, computeMs43BootBlockAdd32(buf).computed, MS43_BOOT_BLOCK_RESULT);
+    }
+
+    // Program add32 → 0x6FDAE.
     const progAdd = computeMs43Add32(buf, MS43_PROGRAM_ADD32);
     writeU32LE(buf, progAdd.computed, MS43_PROGRAM_ADD32.resultOffset);
 
