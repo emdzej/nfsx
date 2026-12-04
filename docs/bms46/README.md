@@ -2,7 +2,7 @@
 
 All BMS46 research (memory map, checksums, map catalogue, pinout, DS2 and
 flashing protocol, EWS, TunerPro XDFs, `bms46_checksum.py`) lives in the
-**BMS46 wiki: <https://bms46-wiki.emdzej.pl>**
+**BMS46 wiki: <https://bms46-wiki.bimmerz.app>**
 ([repo](https://github.com/emdzej/bms46-wiki)).
 
 ## nfsx support
@@ -15,4 +15,4 @@ nfsx directmode read --variant BMS46 -m full -o dump.bin
 ```
 
 Writing is not supported yet. The write path is documented in the wiki at
-[Flashing](https://bms46-wiki.emdzej.pl/communication/flashing).
+[Flashing](https://bms46-wiki.bimmerz.app/communication/flashing).

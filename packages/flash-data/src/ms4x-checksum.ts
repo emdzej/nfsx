@@ -6,7 +6,7 @@
  *   MS43: 3 CRC-16 + 3 32-bit addition checksums (Program / Calibration
  *         `_mon` sums from ms4x.net, plus the boot-block word sum at
  *         0xBFF8 over 0x8000-0xBFF7, documented at
- *         https://ms43-wiki.emdzej.pl/layout/checksums)
+ *         https://ms43-wiki.bimmerz.app/layout/checksums)
  *
  * For MS43 the addition checksums MUST be recomputed before the CRC-16s,
  * because the Calibration add32 result word (0x72FFC) sits inside the

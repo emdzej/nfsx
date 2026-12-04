@@ -864,7 +864,7 @@ write_u16_le(0x3C24, crc)
 
 MS43 is more complex than MS42. It has three CRC-16/CCITT checksums
 and three 32-bit addition checksums (full reference:
-<https://ms43-wiki.emdzej.pl/layout/checksums>):
+<https://ms43-wiki.bimmerz.app/layout/checksums>):
 
 | # | Name | Kind | Result @ | Notes |
 |---|---|---|---|---|
